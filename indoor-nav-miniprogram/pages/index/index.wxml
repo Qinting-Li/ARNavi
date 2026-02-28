@@ -1,0 +1,103 @@
+<view class="page">
+  <!-- Status bar spacer -->
+  <view class="status-bar" style="height: {{statusBarHeight}}px;"></view>
+  
+  <!-- Header -->
+  <view class="header">
+    <view class="header-top">
+      <view class="header-title">
+        <text class="title-icon">🧭</text>
+        <text class="title-text">室内AR导航</text>
+      </view>
+      <view class="badge badge-cyan">v1.0</view>
+    </view>
+    <text class="header-sub">智能室内定位 · AR虚拟路径引导</text>
+  </view>
+
+  <!-- Quick Actions -->
+  <view class="actions">
+    <button class="action-card" bindtap="goToMap">
+      <view class="action-icon-wrap blue">
+        <text class="action-icon">🗺️</text>
+      </view>
+      <text class="action-title">查看地图</text>
+      <text class="action-desc">2D室内地图 · 路径规划</text>
+    </button>
+    <button class="action-card" bindtap="goToAR">
+      <view class="action-icon-wrap cyan">
+        <text class="action-icon">📷</text>
+      </view>
+      <text class="action-title">AR导航</text>
+      <text class="action-desc">摄像头实景 · 虚拟路径</text>
+    </button>
+  </view>
+
+  <!-- Scan positioning card -->
+  <view class="scan-card" bindtap="scanPosition">
+    <view class="scan-left">
+      <view class="scan-icon-wrap">
+        <text class="scan-icon">📍</text>
+      </view>
+      <view class="scan-info">
+        <text class="scan-title">扫码定位</text>
+        <text class="scan-desc" wx:if="{{!isPositioned}}">扫描室内定位码确定当前位置</text>
+        <text class="scan-desc positioned" wx:else>已定位: ({{userX}}, {{userY}})</text>
+      </view>
+    </view>
+    <view class="scan-arrow">›</view>
+  </view>
+
+  <!-- POI List -->
+  <view class="section">
+    <view class="section-header">
+      <text class="section-title">导航目的地</text>
+      <text class="section-count">{{pois.length}} 个地点</text>
+    </view>
+    <view class="poi-list">
+      <view class="poi-item" wx:for="{{pois}}" wx:key="id" bindtap="selectPoi" data-index="{{index}}">
+        <view class="poi-left">
+          <text class="poi-icon">{{item.icon}}</text>
+          <view class="poi-info">
+            <text class="poi-name">{{item.name}}</text>
+            <text class="poi-desc">{{item.desc}}</text>
+          </view>
+        </view>
+        <view class="poi-right">
+          <text class="poi-dist">{{item.distance}}</text>
+          <view class="poi-nav-btn">导航</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Info cards -->
+  <view class="info-section">
+    <view class="info-card">
+      <text class="info-icon">📡</text>
+      <text class="info-label">轨迹点</text>
+      <text class="info-value">{{trajectoryCount}}</text>
+    </view>
+    <view class="info-card">
+      <text class="info-icon">🔲</text>
+      <text class="info-label">可通行格</text>
+      <text class="info-value">{{walkableCount}}</text>
+    </view>
+    <view class="info-card">
+      <text class="info-icon">⚠️</text>
+      <text class="info-label">危险区域</text>
+      <text class="info-value">{{dangerCount}}</text>
+    </view>
+  </view>
+
+  <!-- Simulation mode toggle -->
+  <view class="sim-card">
+    <view class="sim-left">
+      <text class="sim-title">模拟导航模式</text>
+      <text class="sim-desc">无需扫码，使用预录轨迹模拟行走</text>
+    </view>
+    <switch checked="{{simMode}}" bindchange="toggleSimMode" color="#00D4FF"/>
+  </view>
+
+  <!-- Bottom spacer -->
+  <view style="height: 60rpx;"></view>
+</view>

@@ -1,0 +1,23 @@
+{
+  "compileType": "miniprogram",
+  "setting": {
+    "coverView": true,
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "enhance": true,
+    "showShadowRootInWxmlPanel": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "urlCheck": false
+  },
+  "appid": "wx0000000000000000",
+  "projectname": "indoor-nav-ar",
+  "libVersion": "3.3.4",
+  "condition": {}
+}

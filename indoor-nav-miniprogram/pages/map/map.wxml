@@ -1,0 +1,75 @@
+<view class="page">
+  <!-- Status bar spacer -->
+  <view class="status-bar" style="height: {{statusBarHeight}}px;"></view>
+  
+  <!-- Nav bar -->
+  <view class="nav-bar">
+    <view class="back-btn" bindtap="goBack">‹ 返回</view>
+    <text class="title">室内地图</text>
+    <view class="switch-ar" bindtap="goToAR">AR ›</view>
+  </view>
+
+  <!-- Map Canvas -->
+  <view class="map-container">
+    <canvas type="2d" id="mapCanvas" class="map-canvas"
+      bindtouchstart="onTouchStart"
+      bindtouchmove="onTouchMove"
+      bindtouchend="onTouchEnd"
+      bindtap="onTap">
+    </canvas>
+    
+    <!-- Click hint -->
+    <view class="click-hint" wx:if="{{!destination}}">
+      <text>点击地图设置目的地，或从下方选择</text>
+    </view>
+
+    <!-- Route info overlay -->
+    <view class="route-info" wx:if="{{routeDistance > 0}}">
+      <view class="route-row">
+        <view class="route-item">
+          <text class="route-val text-green">{{routeDistStr}}</text>
+          <text class="route-label">距离</text>
+        </view>
+        <view class="route-item">
+          <text class="route-val text-cyan">{{routeTimeStr}}</text>
+          <text class="route-label">时间</text>
+        </view>
+        <view class="route-item">
+          <text class="route-val text-yellow">{{turnCount}}</text>
+          <text class="route-label">转弯</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- Position info -->
+    <view class="pos-info">
+      <text class="pos-text">X: {{posX}}  Y: {{posY}}</text>
+    </view>
+  </view>
+
+  <!-- Bottom Panel -->
+  <view class="bottom-panel">
+    <!-- POI quick select -->
+    <scroll-view class="poi-scroll" scroll-x enable-flex>
+      <view class="poi-chip {{selectedPoi === index ? 'active' : ''}}" 
+            wx:for="{{pois}}" wx:key="id" 
+            bindtap="selectPoi" data-index="{{index}}">
+        <text class="chip-icon">{{item.icon}}</text>
+        <text class="chip-name">{{item.name}}</text>
+      </view>
+    </scroll-view>
+
+    <!-- Nav controls -->
+    <view class="nav-controls">
+      <button class="{{isNavigating ? 'btn-danger' : 'btn-primary'}} nav-btn" bindtap="toggleNav">
+        {{isNavigating ? '⏸ 暂停' : '▶ 开始导航'}}
+      </button>
+      <button class="btn-outline nav-btn" bindtap="resetNav">↺ 重置</button>
+      <view class="speed-ctrl">
+        <text class="speed-label">{{speedLabel}}</text>
+        <slider min="1" max="20" value="{{speed}}" activeColor="#00D4FF" 
+                block-size="16" bindchange="onSpeedChange" class="speed-slider"/>
+      </view>
+    </view>
+  </view>
+</view>

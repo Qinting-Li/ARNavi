@@ -1,0 +1,154 @@
+/* Global Styles - Indoor AR Navigation */
+page {
+  background: #0A1628;
+  color: #F1F5F9;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 28rpx;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+/* Utility classes */
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.flex-row { flex-direction: row; }
+.items-center { align-items: center; }
+.justify-center { justify-content: center; }
+.justify-between { justify-content: space-between; }
+.flex-1 { flex: 1; }
+.text-center { text-align: center; }
+.w-full { width: 100%; }
+.h-full { height: 100%; }
+.relative { position: relative; }
+.absolute { position: absolute; }
+.overflow-hidden { overflow: hidden; }
+
+/* Colors */
+.text-cyan { color: #00D4FF; }
+.text-blue { color: #3B82F6; }
+.text-purple { color: #A855F7; }
+.text-yellow { color: #FCD34D; }
+.text-red { color: #EF4444; }
+.text-green { color: #22C55E; }
+.text-muted { color: #94A3B8; }
+.text-white { color: #FFFFFF; }
+
+.bg-dark { background: #0A1628; }
+.bg-card { background: #1E293B; }
+.bg-card-light { background: rgba(30, 41, 59, 0.9); }
+
+/* Components */
+.card {
+  background: rgba(30, 41, 59, 0.95);
+  border-radius: 24rpx;
+  padding: 28rpx;
+  border: 1rpx solid rgba(59, 130, 246, 0.15);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #3B82F6, #2563EB);
+  color: white;
+  border-radius: 20rpx;
+  padding: 20rpx 40rpx;
+  text-align: center;
+  font-size: 30rpx;
+  font-weight: 600;
+  border: none;
+  box-shadow: 0 8rpx 24rpx rgba(59, 130, 246, 0.3);
+}
+
+.btn-primary::after { border: none; }
+
+.btn-cyan {
+  background: linear-gradient(135deg, #00D4FF, #0EA5E9);
+  color: #0A1628;
+  border-radius: 20rpx;
+  padding: 20rpx 40rpx;
+  text-align: center;
+  font-size: 30rpx;
+  font-weight: 700;
+  border: none;
+  box-shadow: 0 8rpx 24rpx rgba(0, 212, 255, 0.3);
+}
+
+.btn-cyan::after { border: none; }
+
+.btn-danger {
+  background: linear-gradient(135deg, #EF4444, #DC2626);
+  color: white;
+  border-radius: 20rpx;
+  padding: 20rpx 40rpx;
+  text-align: center;
+  font-size: 30rpx;
+  font-weight: 600;
+  border: none;
+}
+
+.btn-danger::after { border: none; }
+
+.btn-outline {
+  background: transparent;
+  color: #3B82F6;
+  border: 2rpx solid rgba(59, 130, 246, 0.5);
+  border-radius: 20rpx;
+  padding: 18rpx 38rpx;
+  text-align: center;
+  font-size: 28rpx;
+}
+
+.btn-outline::after { border: none; }
+
+/* Badge */
+.badge {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border-radius: 12rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.badge-cyan {
+  background: rgba(0, 212, 255, 0.15);
+  color: #00D4FF;
+}
+
+.badge-green {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22C55E;
+}
+
+.badge-red {
+  background: rgba(239, 68, 68, 0.15);
+  color: #EF4444;
+}
+
+/* Status bar placeholder */
+.status-bar {
+  width: 100%;
+}
+
+/* Custom nav bar */
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  padding: 0 24rpx;
+  position: relative;
+}
+
+.nav-bar .title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #F1F5F9;
+}
+
+.nav-bar .back-btn {
+  position: absolute;
+  left: 24rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 12rpx 20rpx;
+  color: #94A3B8;
+  font-size: 28rpx;
+}

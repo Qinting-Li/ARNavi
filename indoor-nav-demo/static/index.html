@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>室内导航 AR Demo</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif; background: #0a0e1a; color: #e0e6f0; overflow: hidden; height: 100vh; }
+
+/* Top Bar */
+.top-bar {
+    height: 56px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; background: linear-gradient(135deg, #101828 0%, #1a2744 100%);
+    border-bottom: 1px solid rgba(59,130,246,0.3); z-index: 100; position: relative;
+}
+.top-bar h1 { font-size: 18px; font-weight: 600; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.mode-switch { display: flex; gap: 4px; background: rgba(30,41,59,0.8); border-radius: 8px; padding: 3px; }
+.mode-btn {
+    padding: 6px 16px; border: none; border-radius: 6px; cursor: pointer;
+    font-size: 13px; font-weight: 500; transition: all 0.3s; color: #94a3b8; background: transparent;
+}
+.mode-btn.active { background: linear-gradient(135deg, #3b82f6, #6366f1); color: white; box-shadow: 0 2px 8px rgba(59,130,246,0.4); }
+.mode-btn:hover:not(.active) { color: #e0e6f0; background: rgba(59,130,246,0.1); }
+
+/* Main Layout */
+.main-container { display: flex; height: calc(100vh - 56px); }
+
+/* Side Panel */
+.side-panel {
+    width: 300px; background: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+    border-right: 1px solid rgba(59,130,246,0.2); padding: 16px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px;
+}
+.panel-section {
+    background: rgba(30,41,59,0.5); border-radius: 10px; padding: 14px;
+    border: 1px solid rgba(59,130,246,0.15);
+}
+.panel-section h3 { font-size: 13px; color: #60a5fa; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.panel-section h3 .icon { font-size: 16px; }
+
+/* Status indicators */
+.status-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 12px; }
+.status-label { color: #94a3b8; }
+.status-value { color: #e0e6f0; font-weight: 500; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+.status-dot.green { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.5); }
+.status-dot.blue { background: #3b82f6; box-shadow: 0 0 6px rgba(59,130,246,0.5); }
+
+/* Control buttons */
+.ctrl-btn {
+    width: 100%; padding: 10px; border: none; border-radius: 8px; cursor: pointer;
+    font-size: 13px; font-weight: 500; transition: all 0.3s; margin-top: 6px;
+}
+.ctrl-btn.primary { background: linear-gradient(135deg, #3b82f6, #6366f1); color: white; }
+.ctrl-btn.primary:hover { box-shadow: 0 4px 12px rgba(59,130,246,0.4); transform: translateY(-1px); }
+.ctrl-btn.danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: white; }
+.ctrl-btn.secondary { background: rgba(51,65,85,0.8); color: #94a3b8; border: 1px solid rgba(59,130,246,0.2); }
+
+/* Speed slider */
+.slider-container { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.slider-container input { flex: 1; accent-color: #3b82f6; }
+.slider-container span { font-size: 11px; color: #94a3b8; min-width: 30px; }
+
+/* POI list */
+.poi-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px;
+    cursor: pointer; transition: all 0.2s; font-size: 12px;
+}
+.poi-item:hover { background: rgba(59,130,246,0.1); }
+.poi-item .poi-icon { font-size: 18px; }
+.poi-item .poi-name { flex: 1; }
+.poi-item .poi-dist { color: #94a3b8; font-size: 11px; }
+
+/* Canvas area */
+.canvas-area { flex: 1; position: relative; background: #080c16; overflow: hidden; }
+#map2d-canvas { width: 100%; height: 100%; display: block; }
+#ar-container { width: 100%; height: 100%; display: none; position: relative; }
+#ar-video { width: 100%; height: 100%; object-fit: cover; background: #0a1628; }
+#ar-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+/* Route info */
+.route-info {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.95); border: 1px solid rgba(59,130,246,0.3);
+    border-radius: 10px; padding: 12px 16px; backdrop-filter: blur(10px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5); z-index: 50; display: none; text-align: center;
+}
+.route-stats { display: flex; gap: 20px; margin-top: 8px; }
+.stat { text-align: center; }
+.stat-value { font-size: 20px; font-weight: 700; color: #60a5fa; }
+.stat-label { font-size: 11px; color: #94a3b8; }
+
+/* AR overlay HUD elements */
+.ar-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; display: none; }
+.ar-turn-card {
+    position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.92); border: 2px solid #fbbf24; border-radius: 16px;
+    padding: 16px 28px; text-align: center; display: none;
+    box-shadow: 0 0 30px rgba(251,191,36,0.2);
+}
+.ar-turn-card .turn-icon { font-size: 40px; color: #fbbf24; font-weight: bold; }
+.ar-turn-card .turn-text { font-size: 16px; font-weight: 600; color: #fbbf24; margin-top: 4px; }
+.ar-turn-card .turn-dist { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+.ar-danger-warning {
+    position: absolute; top: 25%; left: 50%; transform: translateX(-50%);
+    background: rgba(127,29,29,0.92); border: 2px solid #ef4444; border-radius: 12px;
+    padding: 12px 24px; text-align: center; display: none;
+    animation: dangerFlash 0.8s ease-in-out infinite;
+}
+@keyframes dangerFlash { 0%,100% { opacity: 1; } 50% { opacity: 0.65; } }
+.ar-danger-warning .danger-icon { font-size: 32px; }
+.ar-danger-warning .danger-text { font-size: 13px; font-weight: 600; color: #fca5a5; margin-top: 4px; }
+
+.ar-destination {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(15,23,42,0.92); border: 2px solid #a855f7; border-radius: 20px;
+    padding: 24px 36px; text-align: center; display: none;
+    box-shadow: 0 0 40px rgba(168,85,247,0.3);
+}
+.ar-destination .dest-icon { font-size: 56px; }
+.ar-destination .dest-text { font-size: 20px; font-weight: 700; color: #c084fc; margin-top: 8px; }
+
+/* AR distance ribbon */
+.ar-dist-ribbon {
+    position: absolute; bottom: 0; left: 0; right: 0; padding: 16px 24px;
+    background: linear-gradient(to top, rgba(10,22,40,0.95), rgba(10,22,40,0.6), transparent);
+    display: flex; justify-content: space-between; align-items: flex-end;
+}
+.ar-dist-ribbon .dist-val { font-size: 36px; font-weight: 800; color: #00d4ff; }
+.ar-dist-ribbon .dist-eta { font-size: 13px; color: #94a3b8; }
+.ar-dist-ribbon .dist-name { font-size: 16px; font-weight: 600; color: #e2e8f0; text-align: right; }
+
+/* Mini map in AR mode */
+.mini-map {
+    position: absolute; bottom: 90px; right: 16px; width: 160px; height: 160px;
+    background: rgba(15,23,42,0.9); border: 1px solid rgba(59,130,246,0.3);
+    border-radius: 10px; overflow: hidden; display: none; z-index: 40;
+}
+#mini-map-canvas { width: 100%; height: 100%; }
+
+/* Tooltip */
+.tooltip {
+    position: absolute; background: rgba(15,23,42,0.95); border: 1px solid rgba(59,130,246,0.3);
+    border-radius: 6px; padding: 6px 10px; font-size: 11px; pointer-events: none;
+    display: none; z-index: 60; white-space: nowrap;
+}
+
+/* Loading */
+.loading-overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(10,14,26,0.95); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 200;
+}
+.loading-spinner {
+    width: 50px; height: 50px; border: 3px solid rgba(59,130,246,0.2);
+    border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { margin-top: 16px; font-size: 14px; color: #94a3b8; }
+
+.click-hint {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3);
+    border-radius: 8px; padding: 8px 16px; font-size: 12px; color: #93c5fd;
+    z-index: 40; pointer-events: none; transition: opacity 0.5s;
+}
+
+.legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #94a3b8; }
+.legend-color { width: 12px; height: 12px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="top-bar">
+    <h1>🏢 室内导航 AR 可视化系统</h1>
+    <div class="mode-switch">
+        <button class="mode-btn active" onclick="switchMode('2d')" id="btn-2d">📍 2D地图</button>
+        <button class="mode-btn" onclick="switchMode('ar')" id="btn-ar">📸 AR导航</button>
+    </div>
+    <div style="font-size:12px;color:#64748b;">
+        <span class="status-dot green"></span> 系统在线
+    </div>
+</div>
+
+<!-- Main Layout -->
+<div class="main-container">
+    <!-- Side Panel -->
+    <div class="side-panel">
+        <div class="panel-section">
+            <h3><span class="icon">📡</span> 定位状态</h3>
+            <div class="status-row"><span class="status-label">定位模式</span><span class="status-value"><span class="status-dot blue"></span>LiDAR SLAM</span></div>
+            <div class="status-row"><span class="status-label">当前位置 X</span><span class="status-value" id="pos-x">0.00 m</span></div>
+            <div class="status-row"><span class="status-label">当前位置 Y</span><span class="status-value" id="pos-y">0.00 m</span></div>
+            <div class="status-row"><span class="status-label">楼层高度 Z</span><span class="status-value" id="pos-z">0.00 m</span></div>
+            <div class="status-row"><span class="status-label">定位精度</span><span class="status-value" style="color:#22c55e;">±0.05m</span></div>
+        </div>
+
+        <div class="panel-section">
+            <h3><span class="icon">🧭</span> 导航控制</h3>
+            <div class="status-row"><span class="status-label">导航状态</span><span class="status-value" id="nav-status">待设置目标</span></div>
+            <div class="status-row"><span class="status-label">剩余距离</span><span class="status-value" id="nav-distance">-- m</span></div>
+            <div class="status-row"><span class="status-label">预计时间</span><span class="status-value" id="nav-time">-- s</span></div>
+            <button class="ctrl-btn primary" id="btn-start-nav" onclick="toggleNavigation()">▶ 开始模拟导航</button>
+            <div class="slider-container">
+                <span>速度</span>
+                <input type="range" min="1" max="20" value="5" id="speed-slider" oninput="updateSpeed(this.value)">
+                <span id="speed-label">5x</span>
+            </div>
+            <button class="ctrl-btn secondary" onclick="resetNavigation()">↺ 重置</button>
+        </div>
+
+        <div class="panel-section">
+            <h3><span class="icon">📌</span> 目标地点</h3>
+            <div id="poi-list"></div>
+        </div>
+
+        <div class="panel-section">
+            <h3><span class="icon">🗺️</span> 图例</h3>
+            <div class="legend">
+                <div class="legend-item"><div class="legend-color" style="background:rgba(30,58,95,0.8);"></div>可通行</div>
+                <div class="legend-item"><div class="legend-color" style="background:#3b82f6;"></div>当前位置</div>
+                <div class="legend-item"><div class="legend-color" style="background:#22c55e;"></div>规划路径</div>
+                <div class="legend-item"><div class="legend-color" style="background:#ef4444;border-radius:50%;"></div>危险区域</div>
+                <div class="legend-item"><div class="legend-color" style="background:#a855f7;"></div>目的地</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Canvas Area -->
+    <div class="canvas-area">
+        <canvas id="map2d-canvas"></canvas>
+
+        <div id="ar-container">
+            <video id="ar-video" autoplay playsinline muted></video>
+            <canvas id="ar-canvas"></canvas>
+            <div class="ar-overlay" id="ar-overlay">
+                <div class="ar-turn-card" id="ar-turn-card">
+                    <div class="turn-icon" id="turn-icon">↰</div>
+                    <div class="turn-text" id="turn-text">前方左转</div>
+                    <div class="turn-dist" id="turn-dist">距离 3.2m</div>
+                </div>
+                <div class="ar-danger-warning" id="ar-danger">
+                    <div class="danger-icon">⚠️</div>
+                    <div class="danger-text" id="danger-text">注意：前方台阶</div>
+                </div>
+                <div class="ar-destination" id="ar-dest">
+                    <div class="dest-icon">🎉</div>
+                    <div class="dest-text">已到达目的地!</div>
+                </div>
+                <div class="ar-dist-ribbon" id="ar-dist-ribbon" style="display:none;">
+                    <div>
+                        <div class="dist-val" id="ar-dist-val">--</div>
+                        <div class="dist-eta" id="ar-dist-eta">预计 -- s</div>
+                    </div>
+                    <div class="dist-name" id="ar-dist-name">目的地</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mini-map" id="mini-map">
+            <canvas id="mini-map-canvas" width="160" height="160"></canvas>
+        </div>
+
+        <div class="route-info" id="route-info">
+            <div style="font-size:12px;color:#94a3b8;">路径规划完成</div>
+            <div class="route-stats">
+                <div class="stat"><div class="stat-value" id="route-dist">0</div><div class="stat-label">米</div></div>
+                <div class="stat"><div class="stat-value" id="route-time">0</div><div class="stat-label">秒</div></div>
+                <div class="stat"><div class="stat-value" id="route-turns">0</div><div class="stat-label">转弯</div></div>
+            </div>
+        </div>
+
+        <div class="click-hint" id="click-hint">💡 点击地图空白处设置目的地，或从左侧选择</div>
+
+        <div class="loading-overlay" id="loading">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">加载室内数据中...</div>
+        </div>
+
+        <div class="tooltip" id="tooltip"></div>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// State
+// ============================================================
+const STATE = {
+    mode: '2d',
+    trajectory: [],
+    navData: null,
+    meshData: null,
+    pois: [],
+    walkableSet: new Set(),
+    dangerZones: [],
+    currentPoseIndex: 0,
+    destination: null,
+    plannedPath: [],
+    turnPoints: [],
+    pathProgress: 0,
+    isNavigating: false,
+    speed: 5,
+    heading: 0,
+};
+
+// ============================================================
+// Data Loading
+// ============================================================
+async function loadData() {
+    try {
+        const [trajRes, navRes] = await Promise.all([
+            fetch('/data/trajectory.json'),
+            fetch('/data/navigation.json'),
+        ]);
+        STATE.trajectory = await trajRes.json();
+        STATE.navData = await navRes.json();
+
+        // Build walkable set
+        for (const [gx, gy] of STATE.navData.grid.walkable) {
+            STATE.walkableSet.add(`${gx},${gy}`);
+        }
+        STATE.dangerZones = STATE.navData.danger_zones || [];
+
+        // Build POIs
+        const b = STATE.navData.bounds;
+        STATE.pois = [
+            { name: '入口大厅', icon: '🚪', x: b.x_min + 3, y: (b.y_min + b.y_max) / 2 },
+            { name: '阅览区A', icon: '📚', x: (b.x_min + b.x_max) / 2, y: b.y_min + 5 },
+            { name: '服务台', icon: '🏢', x: b.x_min + 8, y: (b.y_min + b.y_max) / 2 - 3 },
+            { name: '电梯间', icon: '🛗', x: b.x_max - 5, y: b.y_max - 5 },
+            { name: '休息区', icon: '☕', x: (b.x_min + b.x_max) / 2 + 3, y: b.y_max - 4 },
+            { name: '展览厅', icon: '🖼️', x: b.x_max - 8, y: (b.y_min + b.y_max) / 2 },
+        ];
+        // Snap POIs to walkable
+        const grid = STATE.navData.grid;
+        STATE.pois.forEach(poi => {
+            const gx = Math.floor((poi.x - grid.origin[0]) / grid.resolution);
+            const gy = Math.floor((poi.y - grid.origin[1]) / grid.resolution);
+            let best = null, bestD = Infinity;
+            for (const [wx, wy] of grid.walkable) {
+                const d = (wx - gx) ** 2 + (wy - gy) ** 2;
+                if (d < bestD) { bestD = d; best = [wx, wy]; }
+            }
+            if (best) {
+                poi.x = grid.origin[0] + best[0] * grid.resolution + grid.resolution / 2;
+                poi.y = grid.origin[1] + best[1] * grid.resolution + grid.resolution / 2;
+            }
+            // Trajectory index for simulation
+            let bestIdx = 0, bestTD = Infinity;
+            STATE.trajectory.forEach((t, i) => {
+                const d = Math.hypot(t.x - poi.x, t.y - poi.y);
+                if (d < bestTD) { bestTD = d; bestIdx = i; }
+            });
+            poi.trajIdx = bestIdx;
+        });
+
+        // Build POI list UI
+        const poiList = document.getElementById('poi-list');
+        poiList.innerHTML = STATE.pois.map((p, i) => `
+            <div class="poi-item" onclick="setDestination(${i})">
+                <span class="poi-icon">${p.icon}</span>
+                <span class="poi-name">${p.name}</span>
+                <span class="poi-dist" id="poi-dist-${i}">--</span>
+            </div>`).join('');
+
+        // Try loading mesh (non-blocking)
+        fetch('/data/mesh.json').then(r => r.json()).then(d => { STATE.meshData = d; }).catch(() => {});
+
+        // Init
+        initMap2D();
+        document.getElementById('loading').style.display = 'none';
+        lastFrameTime = performance.now();
+        requestAnimationFrame(animate);
+
+    } catch (e) {
+        console.error('Failed to load data:', e);
+        document.querySelector('.loading-text').textContent = '数据加载失败: ' + e.message;
+    }
+}
+
+// ============================================================
+// 2D Map Renderer
+// ============================================================
+let map2dCtx, map2dCanvas;
+let mapTransform = { offsetX: 0, offsetY: 0, scale: 1 };
+let isDragging = false, wasDragging = false, dragStart = { x: 0, y: 0 };
+
+function initMap2D() {
+    map2dCanvas = document.getElementById('map2d-canvas');
+    map2dCtx = map2dCanvas.getContext('2d');
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    map2dCanvas.addEventListener('mousedown', onMapMouseDown);
+    map2dCanvas.addEventListener('mousemove', onMapMouseMove);
+    map2dCanvas.addEventListener('mouseup', onMapMouseUp);
+    map2dCanvas.addEventListener('click', onMapClick);
+    map2dCanvas.addEventListener('wheel', onMapWheel);
+
+    // Center on data bounds
+    const b = STATE.navData.bounds;
+    const mapW = b.x_max - b.x_min, mapH = b.y_max - b.y_min;
+    const cw = map2dCanvas.width, ch = map2dCanvas.height;
+    mapTransform.scale = Math.min(cw / (mapW + 8), ch / (mapH + 8)) * 0.85;
+    mapTransform.offsetX = cw / 2 - ((b.x_min + b.x_max) / 2) * mapTransform.scale;
+    mapTransform.offsetY = ch / 2 + ((b.y_min + b.y_max) / 2) * mapTransform.scale;
+}
+
+function resizeCanvas() {
+    const area = document.querySelector('.canvas-area');
+    map2dCanvas.width = area.clientWidth;
+    map2dCanvas.height = area.clientHeight;
+    const mini = document.getElementById('mini-map-canvas');
+    mini.width = 160; mini.height = 160;
+}
+
+function worldToScreen(wx, wy) {
+    return { x: wx * mapTransform.scale + mapTransform.offsetX, y: -wy * mapTransform.scale + mapTransform.offsetY };
+}
+function screenToWorld(sx, sy) {
+    return { x: (sx - mapTransform.offsetX) / mapTransform.scale, y: -(sy - mapTransform.offsetY) / mapTransform.scale };
+}
+
+function onMapMouseDown(e) {
+    if (e.button === 0) {
+        isDragging = true; wasDragging = false;
+        dragStart = { x: e.clientX, y: e.clientY, ox: mapTransform.offsetX, oy: mapTransform.offsetY };
+    }
+}
+function onMapMouseMove(e) {
+    if (isDragging) {
+        const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+        if (Math.hypot(dx, dy) > 3) wasDragging = true;
+        mapTransform.offsetX = dragStart.ox + dx;
+        mapTransform.offsetY = dragStart.oy + dy;
+    }
+    // Tooltip
+    const rect = map2dCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const w = screenToWorld(mx, my);
+    const tooltip = document.getElementById('tooltip');
+    let nearPoi = null;
+    for (const p of STATE.pois) {
+        if (Math.hypot(w.x - p.x, w.y - p.y) < 2) { nearPoi = p; break; }
+    }
+    if (nearPoi) {
+        tooltip.textContent = `${nearPoi.icon} ${nearPoi.name}`;
+        tooltip.style.display = 'block';
+        tooltip.style.left = (mx + 15) + 'px';
+        tooltip.style.top = (my - 10) + 'px';
+    } else { tooltip.style.display = 'none'; }
+}
+function onMapMouseUp() { isDragging = false; }
+function onMapWheel(e) {
+    e.preventDefault();
+    const rect = map2dCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+    mapTransform.offsetX = mx - (mx - mapTransform.offsetX) * zoomFactor;
+    mapTransform.offsetY = my - (my - mapTransform.offsetY) * zoomFactor;
+    mapTransform.scale *= zoomFactor;
+}
+function onMapClick(e) {
+    if (wasDragging) { wasDragging = false; return; }
+    const rect = map2dCanvas.getBoundingClientRect();
+    const w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+    const grid = STATE.navData.grid;
+    const gx = Math.floor((w.x - grid.origin[0]) / grid.resolution);
+    const gy = Math.floor((w.y - grid.origin[1]) / grid.resolution);
+    if (STATE.walkableSet.has(`${gx},${gy}`)) {
+        STATE.destination = { x: w.x, y: w.y };
+        planPath();
+        document.querySelectorAll('.poi-item').forEach(el => el.style.background = '');
+    }
+}
+
+// ============================================================
+// Draw 2D Map
+// ============================================================
+function drawMap2D() {
+    const ctx = map2dCtx;
+    if (!ctx || !STATE.navData) return;
+    const cw = map2dCanvas.width, ch = map2dCanvas.height;
+    ctx.fillStyle = '#080c16';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const grid = STATE.navData.grid;
+    const res = grid.resolution;
+    const scale = mapTransform.scale;
+    const cellSize = res * scale;
+
+    // Walkable area
+    ctx.fillStyle = 'rgba(30, 58, 95, 0.5)';
+    for (const [gx, gy] of grid.walkable) {
+        const sp = worldToScreen(grid.origin[0] + gx * res, grid.origin[1] + gy * res);
+        ctx.fillRect(sp.x, sp.y - cellSize, cellSize, cellSize);
+    }
+
+    // Cell borders at high zoom
+    if (scale > 5) {
+        ctx.strokeStyle = 'rgba(59, 130, 246, 0.08)';
+        ctx.lineWidth = 0.5;
+        for (const [gx, gy] of grid.walkable) {
+            if (!STATE.walkableSet.has(`${gx+1},${gy}`) || !STATE.walkableSet.has(`${gx},${gy+1}`)) {
+                const sp = worldToScreen(grid.origin[0] + gx * res, grid.origin[1] + gy * res);
+                ctx.strokeRect(sp.x, sp.y - cellSize, cellSize, cellSize);
+            }
+        }
+    }
+
+    // Danger zones
+    for (const dz of STATE.dangerZones) {
+        const sp = worldToScreen(dz.x, dz.y);
+        const r = dz.radius * scale;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+        if (scale > 3) {
+            ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('⚠', sp.x, sp.y + 6);
+        }
+    }
+
+    // Trajectory
+    if (STATE.trajectory.length > 1) {
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.3)'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < STATE.trajectory.length; i++) {
+            const sp = worldToScreen(STATE.trajectory[i].x, STATE.trajectory[i].y);
+            i === 0 ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.stroke();
+    }
+
+    // Traversed path
+    if (STATE.isNavigating && STATE.currentPoseIndex > 0) {
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.7)'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        const ci = Math.floor(STATE.currentPoseIndex);
+        const si = Math.max(0, ci - 50);
+        for (let i = si; i <= ci; i++) {
+            const sp = worldToScreen(STATE.trajectory[i].x, STATE.trajectory[i].y);
+            i === si ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.stroke();
+    }
+
+    // Planned path
+    if (STATE.plannedPath.length > 1) {
+        // Glow
+        ctx.strokeStyle = 'rgba(34,197,94,0.15)'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < STATE.plannedPath.length; i++) {
+            const sp = worldToScreen(STATE.plannedPath[i].x, STATE.plannedPath[i].y);
+            i === 0 ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.stroke();
+        // Core
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < STATE.plannedPath.length; i++) {
+            const sp = worldToScreen(STATE.plannedPath[i].x, STATE.plannedPath[i].y);
+            i === 0 ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.stroke();
+        // Direction arrows
+        const step = Math.max(3, Math.floor(STATE.plannedPath.length / 12));
+        for (let i = 0; i < STATE.plannedPath.length - 1; i += step) {
+            const p1 = STATE.plannedPath[i], p2 = STATE.plannedPath[Math.min(i+1, STATE.plannedPath.length-1)];
+            const sp = worldToScreen((p1.x+p2.x)/2, (p1.y+p2.y)/2);
+            const angle = Math.atan2(-(p2.y-p1.y), p2.x-p1.x);
+            ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(angle);
+            ctx.fillStyle = 'rgba(34,197,94,0.7)';
+            ctx.beginPath(); ctx.moveTo(7,0); ctx.lineTo(-3,-4); ctx.lineTo(-3,4); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    // Turn points
+    for (const tp of STATE.turnPoints) {
+        const sp = worldToScreen(tp.x, tp.y);
+        ctx.fillStyle = 'rgba(251,191,36,0.2)';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 12, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(tp.icon, sp.x, sp.y);
+    }
+
+    // POIs
+    for (const poi of STATE.pois) {
+        const sp = worldToScreen(poi.x, poi.y);
+        ctx.fillStyle = 'rgba(59,130,246,0.15)';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 10, 0, Math.PI*2); ctx.fill();
+        ctx.font = '16px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(poi.icon, sp.x, sp.y - 16);
+        if (scale > 5) {
+            ctx.font = '10px sans-serif'; ctx.fillStyle = '#94a3b8';
+            ctx.fillText(poi.name, sp.x, sp.y + 18);
+        }
+    }
+
+    // Destination
+    if (STATE.destination) {
+        const sp = worldToScreen(STATE.destination.x, STATE.destination.y);
+        const t = Date.now() / 1000;
+        const pulse = 8 + Math.sin(t*3)*3;
+        ctx.fillStyle = 'rgba(168,85,247,0.15)';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, pulse+6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'rgba(168,85,247,0.6)';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 6, 0, Math.PI*2); ctx.fill();
+        ctx.font = '18px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('🎯', sp.x, sp.y - 16);
+    }
+
+    // Blue dot
+    const curPose = STATE.trajectory[Math.floor(STATE.currentPoseIndex)];
+    if (curPose) {
+        const sp = worldToScreen(curPose.x, curPose.y);
+        const t = Date.now() / 1000;
+        // Pulse
+        const pulseR = ((t * 40) % 25);
+        ctx.strokeStyle = `rgba(59,130,246,${0.4*(1-pulseR/25)})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, pulseR, 0, Math.PI*2); ctx.stroke();
+        // Direction
+        const ci = Math.floor(STATE.currentPoseIndex);
+        if (ci < STATE.trajectory.length - 1) {
+            const next = STATE.trajectory[Math.min(ci+3, STATE.trajectory.length-1)];
+            const angle = Math.atan2(-(next.y-curPose.y), next.x-curPose.x);
+            ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(angle);
+            ctx.fillStyle = 'rgba(59,130,246,0.5)';
+            ctx.beginPath(); ctx.moveTo(14,0); ctx.lineTo(7,-4); ctx.lineTo(7,4); ctx.closePath(); ctx.fill();
+            ctx.restore();
+        }
+        // Gradient dot
+        const grad = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, 9);
+        grad.addColorStop(0, '#60a5fa'); grad.addColorStop(0.5, '#3b82f6');
+        grad.addColorStop(1, 'rgba(59,130,246,0.3)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 9, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'white';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 3.5, 0, Math.PI*2); ctx.fill();
+    }
+
+    // Scale bar
+    const scaleM = 5, scalePx = scaleM * mapTransform.scale;
+    const sx = cw - 20 - scalePx, sy = ch - 20;
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx+scalePx, sy);
+    ctx.moveTo(sx, sy-4); ctx.lineTo(sx, sy+4);
+    ctx.moveTo(sx+scalePx, sy-4); ctx.lineTo(sx+scalePx, sy+4); ctx.stroke();
+    ctx.font = '10px sans-serif'; ctx.fillStyle = '#64748b'; ctx.textAlign = 'center';
+    ctx.fillText(scaleM+'m', sx+scalePx/2, sy-6);
+}
+
+// ============================================================
+// Mini Map
+// ============================================================
+function drawMiniMap() {
+    const canvas = document.getElementById('mini-map-canvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+    if (!STATE.navData) return;
+    const b = STATE.navData.bounds;
+    const scale = Math.min(w/(b.x_max-b.x_min+4), h/(b.y_max-b.y_min+4)) * 0.85;
+    const ox = w/2 - ((b.x_min+b.x_max)/2)*scale;
+    const oy = h/2 + ((b.y_min+b.y_max)/2)*scale;
+    const toMini = (wx, wy) => ({ x: wx*scale+ox, y: -wy*scale+oy });
+
+    // Walkable
+    ctx.fillStyle = 'rgba(59,130,246,0.1)';
+    const grid = STATE.navData.grid;
+    for (const [gx, gy] of grid.walkable) {
+        const sp = toMini(grid.origin[0]+gx*grid.resolution, grid.origin[1]+gy*grid.resolution);
+        const sz = grid.resolution * scale;
+        ctx.fillRect(sp.x, sp.y-sz, sz, sz);
+    }
+    // Path
+    if (STATE.plannedPath.length > 1) {
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.5; ctx.beginPath();
+        for (let i = 0; i < STATE.plannedPath.length; i++) {
+            const sp = toMini(STATE.plannedPath[i].x, STATE.plannedPath[i].y);
+            i === 0 ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y);
+        }
+        ctx.stroke();
+    }
+    // Pos
+    const cur = STATE.trajectory[Math.floor(STATE.currentPoseIndex)];
+    if (cur) {
+        const sp = toMini(cur.x, cur.y);
+        ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI*2); ctx.fill();
+    }
+    // Dest
+    if (STATE.destination) {
+        const sp = toMini(STATE.destination.x, STATE.destination.y);
+        ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI*2); ctx.fill();
+    }
+}
+
+// ============================================================
+// Path Planning (A*)
+// ============================================================
+function planPath() {
+    const curPose = STATE.trajectory[Math.floor(STATE.currentPoseIndex)];
+    if (!curPose || !STATE.destination) return;
+    const grid = STATE.navData.grid, res = grid.resolution;
+    const ox = grid.origin[0], oy = grid.origin[1];
+    const startGx = Math.floor((curPose.x-ox)/res), startGy = Math.floor((curPose.y-oy)/res);
+    const endGx = Math.floor((STATE.destination.x-ox)/res), endGy = Math.floor((STATE.destination.y-oy)/res);
+
+    const findNearest = (gx, gy) => {
+        if (STATE.walkableSet.has(`${gx},${gy}`)) return [gx, gy];
+        let best = null, bestD = Infinity;
+        for (const [wx, wy] of grid.walkable) {
+            const d = Math.hypot(wx-gx, wy-gy);
+            if (d < bestD) { bestD = d; best = [wx, wy]; }
+        }
+        return best;
+    };
+    const start = findNearest(startGx, startGy);
+    const end = findNearest(endGx, endGy);
+    if (!start || !end) return;
+
+    const key = (x,y) => `${x},${y}`;
+    const heuristic = (x1,y1,x2,y2) => Math.hypot(x2-x1,y2-y1);
+    const openSet = new Map(), closedSet = new Set(), gScore = new Map(), fScore = new Map(), cameFrom = new Map();
+    const sk = key(start[0],start[1]);
+    gScore.set(sk, 0); fScore.set(sk, heuristic(start[0],start[1],end[0],end[1])); openSet.set(sk, start);
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+
+    let iterations = 0;
+    while (openSet.size > 0 && iterations++ < 10000) {
+        let bestKey = null, bestF = Infinity;
+        for (const [k] of openSet) { const f = fScore.get(k)||Infinity; if (f < bestF) { bestF = f; bestKey = k; } }
+        const current = openSet.get(bestKey); openSet.delete(bestKey);
+
+        if (current[0] === end[0] && current[1] === end[1]) {
+            const path = [];
+            let ck = key(current[0], current[1]);
+            while (ck) { const [cx,cy] = ck.split(',').map(Number); path.unshift({ x: ox+cx*res+res/2, y: oy+cy*res+res/2 }); ck = cameFrom.get(ck); }
+            STATE.plannedPath = smoothPath(path);
+            findTurnPoints();
+            updateRouteInfo();
+            document.getElementById('route-info').style.display = 'block';
+            document.getElementById('nav-status').textContent = '路径已规划';
+            return;
+        }
+        closedSet.add(bestKey);
+        for (const [dx,dy] of dirs) {
+            const nx = current[0]+dx, ny = current[1]+dy, nk = key(nx,ny);
+            if (closedSet.has(nk) || !STATE.walkableSet.has(nk)) continue;
+            const tentG = (gScore.get(bestKey)||0) + Math.hypot(dx,dy);
+            if (tentG < (gScore.get(nk)||Infinity)) {
+                cameFrom.set(nk, bestKey); gScore.set(nk, tentG);
+                fScore.set(nk, tentG + heuristic(nx,ny,end[0],end[1]));
+                if (!openSet.has(nk)) openSet.set(nk, [nx,ny]);
+            }
+        }
+    }
+    STATE.plannedPath = [{ x: curPose.x, y: curPose.y }, { x: STATE.destination.x, y: STATE.destination.y }];
+    findTurnPoints(); updateRouteInfo();
+    document.getElementById('route-info').style.display = 'block';
+}
+
+function smoothPath(path) {
+    if (path.length < 3) return path;
+    const s = [path[0]];
+    for (let i = 1; i < path.length-1; i++) {
+        const pr = path[i-1], cu = path[i], nx = path[i+1];
+        s.push({ x: cu.x*0.5+pr.x*0.25+nx.x*0.25, y: cu.y*0.5+pr.y*0.25+nx.y*0.25 });
+    }
+    s.push(path[path.length-1]); return s;
+}
+
+function findTurnPoints() {
+    STATE.turnPoints = [];
+    const path = STATE.plannedPath;
+    if (path.length < 3) return;
+    for (let i = 1; i < path.length-1; i++) {
+        const a1 = Math.atan2(path[i].y-path[i-1].y, path[i].x-path[i-1].x);
+        const a2 = Math.atan2(path[i+1].y-path[i].y, path[i+1].x-path[i].x);
+        let d = a2-a1; while (d>Math.PI) d-=2*Math.PI; while (d<-Math.PI) d+=2*Math.PI;
+        if (Math.abs(d) > 0.5) {
+            let label = '直行', icon = '↑';
+            if (d > 0.3) { label = '左转'; icon = '↰'; } else if (d < -0.3) { label = '右转'; icon = '↱'; }
+            STATE.turnPoints.push({ x: path[i].x, y: path[i].y, angle: d, label, icon, pathIndex: i });
+        }
+    }
+    // Deduplicate
+    const filtered = [];
+    for (const tp of STATE.turnPoints) {
+        if (!filtered.length || Math.hypot(tp.x-filtered[filtered.length-1].x, tp.y-filtered[filtered.length-1].y) > 2)
+            filtered.push(tp);
+    }
+    STATE.turnPoints = filtered;
+}
+
+function updateRouteInfo() {
+    let d = 0;
+    for (let i = 1; i < STATE.plannedPath.length; i++) d += Math.hypot(STATE.plannedPath[i].x-STATE.plannedPath[i-1].x, STATE.plannedPath[i].y-STATE.plannedPath[i-1].y);
+    document.getElementById('route-dist').textContent = d.toFixed(1);
+    document.getElementById('route-time').textContent = Math.ceil(d/1.2);
+    document.getElementById('route-turns').textContent = STATE.turnPoints.length;
+    document.getElementById('nav-distance').textContent = d.toFixed(1)+' m';
+    document.getElementById('nav-time').textContent = Math.ceil(d/1.2)+' s';
+}
+
+// ============================================================
+// AR Camera + Perspective Projection Renderer
+// ============================================================
+let arCanvas, arCtx, arVideo;
+let cameraStarted = false;
+
+function initARCamera() {
+    arVideo = document.getElementById('ar-video');
+    arCanvas = document.getElementById('ar-canvas');
+    arCtx = arCanvas.getContext('2d');
+
+    // Resize AR canvas to container
+    const container = document.getElementById('ar-container');
+    arCanvas.width = container.clientWidth;
+    arCanvas.height = container.clientHeight;
+
+    window.addEventListener('resize', () => {
+        if (arCanvas) {
+            const c = document.getElementById('ar-container');
+            arCanvas.width = c.clientWidth;
+            arCanvas.height = c.clientHeight;
+        }
+    });
+
+    startCamera();
+}
+
+async function startCamera() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        arVideo.srcObject = stream;
+        cameraStarted = true;
+    } catch (e) {
+        console.warn('Camera not available, using simulated background');
+        arVideo.style.background = 'linear-gradient(180deg, #1a2744 0%, #0a1628 50%, #0d1f3c 100%)';
+    }
+}
+
+const AR_CAM_HEIGHT = 1.6;
+const AR_FOV = 65;
+const AR_RENDER_DIST = 25;
+
+function arProject(wx, wy, wz, userX, userY, heading, sw, sh) {
+    const dx = wx - userX, dy = wy - userY, dz = wz - AR_CAM_HEIGHT;
+    const cosH = Math.cos(-heading), sinH = Math.sin(-heading);
+    const rx = dx*cosH - dy*sinH;
+    const ry = dz;
+    const rz = dx*sinH + dy*cosH;
+    if (rz < 0.3 || rz > AR_RENDER_DIST) return null;
+    const fovRad = AR_FOV * Math.PI / 180;
+    const f = 1 / Math.tan(fovRad / 2);
+    const aspect = sw / sh;
+    return {
+        x: (rx*f/(rz*aspect)+1)*sw/2,
+        y: (-ry*f/rz+1)*sh/2,
+        depth: rz,
+        scale: Math.min(f/rz, 3)
+    };
+}
+
+function renderAR() {
+    if (!arCtx || STATE.mode !== 'ar') return;
+    const sw = arCanvas.width, sh = arCanvas.height;
+    arCtx.clearRect(0, 0, sw, sh);
+
+    const ci = Math.floor(STATE.currentPoseIndex);
+    const curPose = STATE.trajectory[ci];
+    if (!curPose) return;
+
+    // Derive heading from trajectory
+    if (ci < STATE.trajectory.length - 1) {
+        const next = STATE.trajectory[Math.min(ci+5, STATE.trajectory.length-1)];
+        STATE.heading = Math.atan2(next.y - curPose.y, next.x - curPose.x);
+    }
+    const heading = STATE.heading;
+    const ux = curPose.x, uy = curPose.y;
+
+    // Ground grid
+    arCtx.strokeStyle = 'rgba(0,212,255,0.06)'; arCtx.lineWidth = 1;
+    const gridSize = 2, range = 12;
+    const bx = Math.floor(ux/gridSize)*gridSize, by = Math.floor(uy/gridSize)*gridSize;
+    for (let gx = -range; gx <= range; gx += gridSize) {
+        for (let gy = -range; gy <= range; gy += gridSize) {
+            const corners = [
+                arProject(bx+gx, by+gy, 0, ux, uy, heading, sw, sh),
+                arProject(bx+gx+gridSize, by+gy, 0, ux, uy, heading, sw, sh),
+                arProject(bx+gx+gridSize, by+gy+gridSize, 0, ux, uy, heading, sw, sh),
+                arProject(bx+gx, by+gy+gridSize, 0, ux, uy, heading, sw, sh),
+            ];
+            if (corners.some(c => !c)) continue;
+            arCtx.beginPath(); arCtx.moveTo(corners[0].x, corners[0].y);
+            for (let i = 1; i < 4; i++) arCtx.lineTo(corners[i].x, corners[i].y);
+            arCtx.closePath(); arCtx.stroke();
+        }
+    }
+
+    // Path rendering (3 layers: outer glow, inner glow, core)
+    if (STATE.plannedPath.length > 1) {
+        const screenPts = STATE.plannedPath.map(p => arProject(p.x, p.y, 0, ux, uy, heading, sw, sh));
+        const layers = [
+            { color: 'rgba(0,255,212,0.06)', width: 40 },
+            { color: 'rgba(0,255,212,0.2)', width: 14 },
+            { color: '#00FFD4', width: 3.5 },
+        ];
+        for (const layer of layers) {
+            arCtx.strokeStyle = layer.color; arCtx.lineWidth = layer.width;
+            arCtx.lineCap = 'round'; arCtx.lineJoin = 'round';
+            arCtx.beginPath();
+            let started = false;
+            for (const p of screenPts) {
+                if (!p) { started = false; continue; }
+                if (!started) { arCtx.moveTo(p.x, p.y); started = true; }
+                else arCtx.lineTo(p.x, p.y);
+            }
+            arCtx.stroke();
+        }
+
+        // Animated pulse along path
+        const time = Date.now() / 1000;
+        const pulsePos = (time * 0.3) % 1;
+        const pulseIdx = Math.floor(pulsePos * (STATE.plannedPath.length - 1));
+        if (screenPts[pulseIdx]) {
+            const pp = screenPts[pulseIdx];
+            const pr = 15 * (pp.scale || 1);
+            const grad = arCtx.createRadialGradient(pp.x, pp.y, 0, pp.x, pp.y, pr);
+            grad.addColorStop(0, 'rgba(0,255,212,0.8)');
+            grad.addColorStop(0.5, 'rgba(0,255,212,0.3)');
+            grad.addColorStop(1, 'rgba(0,255,212,0)');
+            arCtx.fillStyle = grad;
+            arCtx.beginPath(); arCtx.arc(pp.x, pp.y, pr, 0, Math.PI*2); arCtx.fill();
+        }
+
+        // Direction arrows
+        const step = Math.max(3, Math.floor(STATE.plannedPath.length / 12));
+        const animOff = (time * 2) % step;
+        for (let i = Math.floor(animOff); i < STATE.plannedPath.length - 1; i += step) {
+            const p1 = STATE.plannedPath[i], p2 = STATE.plannedPath[Math.min(i+1,STATE.plannedPath.length-1)];
+            const mid = { x: (p1.x+p2.x)/2, y: (p1.y+p2.y)/2 };
+            const sp = arProject(mid.x, mid.y, 0.05, ux, uy, heading, sw, sh);
+            if (!sp) continue;
+            const dir = Math.atan2(p2.y-p1.y, p2.x-p1.x) - heading;
+            const size = Math.max(8, 18 * sp.scale);
+            arCtx.fillStyle = 'rgba(0,212,255,0.35)';
+            arCtx.beginPath(); arCtx.arc(sp.x, sp.y, size*1.5, 0, Math.PI*2); arCtx.fill();
+            arCtx.save(); arCtx.translate(sp.x, sp.y); arCtx.rotate(-dir + Math.PI/2);
+            arCtx.fillStyle = '#00D4FF'; arCtx.globalAlpha = 0.85;
+            arCtx.beginPath(); arCtx.moveTo(0, -size); arCtx.lineTo(-size*0.6, size*0.4); arCtx.lineTo(0, size*0.1); arCtx.lineTo(size*0.6, size*0.4); arCtx.closePath(); arCtx.fill();
+            arCtx.globalAlpha = 1; arCtx.restore();
+        }
+    }
+
+    // Turn markers
+    const time = Date.now() / 1000;
+    for (const tp of STATE.turnPoints) {
+        const dist = Math.hypot(tp.x-ux, tp.y-uy);
+        if (dist > AR_RENDER_DIST) continue;
+        const sp = arProject(tp.x, tp.y, 1.8, ux, uy, heading, sw, sh);
+        if (!sp) continue;
+        const size = Math.max(28, 55*sp.scale);
+        const pulse = 1 + Math.sin(time*4)*0.1;
+        // Glow
+        const grad = arCtx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, size*1.5*pulse);
+        grad.addColorStop(0, 'rgba(252,211,77,0.3)'); grad.addColorStop(1, 'rgba(252,211,77,0)');
+        arCtx.fillStyle = grad; arCtx.beginPath(); arCtx.arc(sp.x, sp.y, size*1.5*pulse, 0, Math.PI*2); arCtx.fill();
+        // Card
+        const cw2 = size*3, ch2 = size*1.8;
+        arCtx.fillStyle = 'rgba(30,41,59,0.92)';
+        arCtx.beginPath(); arCtx.roundRect(sp.x-cw2/2, sp.y-ch2/2, cw2, ch2, 10); arCtx.fill();
+        arCtx.strokeStyle = '#fbbf24'; arCtx.lineWidth = 2;
+        arCtx.beginPath(); arCtx.roundRect(sp.x-cw2/2, sp.y-ch2/2, cw2, ch2, 10); arCtx.stroke();
+        arCtx.fillStyle = '#fbbf24'; arCtx.font = `bold ${Math.max(16,size*0.7)}px sans-serif`;
+        arCtx.textAlign = 'center'; arCtx.textBaseline = 'middle';
+        arCtx.fillText(tp.icon, sp.x, sp.y - size*0.2);
+        arCtx.fillStyle = '#f1f5f9'; arCtx.font = `${Math.max(10,size*0.35)}px sans-serif`;
+        arCtx.fillText(tp.label, sp.x, sp.y + size*0.35);
+        // Connect to floor
+        const floorPt = arProject(tp.x, tp.y, 0, ux, uy, heading, sw, sh);
+        if (floorPt) {
+            arCtx.strokeStyle = 'rgba(252,211,77,0.25)'; arCtx.lineWidth = 1;
+            arCtx.setLineDash([4,4]); arCtx.beginPath();
+            arCtx.moveTo(sp.x, sp.y+ch2/2); arCtx.lineTo(floorPt.x, floorPt.y);
+            arCtx.stroke(); arCtx.setLineDash([]);
+        }
+    }
+
+    // Danger zones
+    for (const dz of STATE.dangerZones) {
+        const dist = Math.hypot(dz.x-ux, dz.y-uy);
+        if (dist > dz.radius+8) continue;
+        // Ring on floor
+        const nPts = 24; arCtx.strokeStyle = `rgba(239,68,68,${0.5+Math.sin(time*5)*0.3})`;
+        arCtx.lineWidth = 3; arCtx.beginPath();
+        let started = false;
+        for (let i = 0; i <= nPts; i++) {
+            const a = (i/nPts)*Math.PI*2;
+            const pt = arProject(dz.x+Math.cos(a)*dz.radius, dz.y+Math.sin(a)*dz.radius, 0, ux, uy, heading, sw, sh);
+            if (!pt) { started = false; continue; }
+            if (!started) { arCtx.moveTo(pt.x, pt.y); started = true; } else arCtx.lineTo(pt.x, pt.y);
+        }
+        arCtx.stroke();
+        // Warning icon
+        if (dist < dz.radius+5) {
+            const sp = arProject(dz.x, dz.y, 2.2, ux, uy, heading, sw, sh);
+            if (sp) {
+                const s = Math.max(18, 36*sp.scale);
+                const flash = 0.6+Math.sin(time*6)*0.3;
+                arCtx.fillStyle = `rgba(239,68,68,${flash*0.3})`;
+                arCtx.beginPath(); arCtx.arc(sp.x, sp.y, s*1.5, 0, Math.PI*2); arCtx.fill();
+                arCtx.fillStyle = `rgba(239,68,68,${flash})`;
+                arCtx.beginPath(); arCtx.moveTo(sp.x, sp.y-s); arCtx.lineTo(sp.x-s*0.87, sp.y+s*0.5); arCtx.lineTo(sp.x+s*0.87, sp.y+s*0.5); arCtx.closePath(); arCtx.fill();
+                arCtx.fillStyle = '#fff'; arCtx.font = `bold ${Math.max(12,s*0.8)}px sans-serif`;
+                arCtx.textAlign = 'center'; arCtx.textBaseline = 'middle';
+                arCtx.fillText('!', sp.x, sp.y+2);
+            }
+        }
+    }
+
+    // Destination marker
+    if (STATE.destination) {
+        const dest = STATE.destination;
+        const dist = Math.hypot(dest.x-ux, dest.y-uy);
+        // Floor rings
+        const floorPt = arProject(dest.x, dest.y, 0, ux, uy, heading, sw, sh);
+        if (floorPt) {
+            for (let r = 0; r < 3; r++) {
+                const phase = ((time*1.5+r*0.33)%1);
+                const rr = 30*phase*(floorPt.scale||1);
+                arCtx.strokeStyle = `rgba(168,85,247,${0.5*(1-phase)})`; arCtx.lineWidth = 2;
+                arCtx.beginPath(); arCtx.arc(floorPt.x, floorPt.y, rr, 0, Math.PI*2); arCtx.stroke();
+            }
+        }
+        // Floating diamond
+        const floatH = 2.5+Math.sin(time*2)*0.3;
+        const sp = arProject(dest.x, dest.y, floatH, ux, uy, heading, sw, sh);
+        if (sp) {
+            const size = Math.max(22, 45*sp.scale);
+            // Glow
+            const grad = arCtx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, size*2);
+            grad.addColorStop(0, 'rgba(168,85,247,0.3)'); grad.addColorStop(1, 'rgba(168,85,247,0)');
+            arCtx.fillStyle = grad; arCtx.beginPath(); arCtx.arc(sp.x, sp.y, size*2, 0, Math.PI*2); arCtx.fill();
+            // Diamond
+            arCtx.save(); arCtx.translate(sp.x, sp.y); arCtx.rotate(time*0.5);
+            arCtx.fillStyle = '#a855f7'; arCtx.globalAlpha = 0.9;
+            arCtx.beginPath(); arCtx.moveTo(0,-size); arCtx.lineTo(size*0.6,0); arCtx.lineTo(0,size); arCtx.lineTo(-size*0.6,0); arCtx.closePath(); arCtx.fill();
+            arCtx.fillStyle = 'rgba(255,255,255,0.8)'; arCtx.globalAlpha = 1;
+            const inner = size*0.35;
+            arCtx.beginPath(); arCtx.moveTo(0,-inner); arCtx.lineTo(inner*0.6,0); arCtx.lineTo(0,inner); arCtx.lineTo(-inner*0.6,0); arCtx.closePath(); arCtx.fill();
+            arCtx.restore();
+            // Label
+            arCtx.fillStyle = '#a855f7'; arCtx.font = `bold ${Math.max(12,size*0.4)}px sans-serif`;
+            arCtx.textAlign = 'center'; arCtx.fillText('目的地', sp.x, sp.y-size-8);
+            arCtx.fillStyle = '#e2e8f0'; arCtx.font = `${Math.max(10,size*0.3)}px sans-serif`;
+            arCtx.fillText(dist.toFixed(0)+'m', sp.x, sp.y-size+8);
+            // Beam to floor
+            if (floorPt) {
+                arCtx.strokeStyle = 'rgba(168,85,247,0.2)'; arCtx.lineWidth = 2;
+                arCtx.setLineDash([6,4]); arCtx.beginPath();
+                arCtx.moveTo(sp.x, sp.y+size); arCtx.lineTo(floorPt.x, floorPt.y);
+                arCtx.stroke(); arCtx.setLineDash([]);
+            }
+        }
+    }
+
+    // Update HUD overlays
+    updateAROverlay(curPose);
+}
+
+function updateAROverlay(curPose) {
+    const turnCard = document.getElementById('ar-turn-card');
+    const dangerWarn = document.getElementById('ar-danger');
+    const destCard = document.getElementById('ar-dest');
+    const distRibbon = document.getElementById('ar-dist-ribbon');
+
+    if (STATE.mode !== 'ar' || !STATE.isNavigating) {
+        turnCard.style.display = 'none'; dangerWarn.style.display = 'none';
+        destCard.style.display = 'none'; distRibbon.style.display = 'none';
+        return;
+    }
+
+    // Turn proximity
+    let nearTurn = null, nearTurnDist = Infinity;
+    for (const tp of STATE.turnPoints) {
+        const d = Math.hypot(curPose.x-tp.x, curPose.y-tp.y);
+        if (d < nearTurnDist && d < 5) { nearTurnDist = d; nearTurn = tp; }
+    }
+    if (nearTurn) {
+        turnCard.style.display = 'block';
+        document.getElementById('turn-icon').textContent = nearTurn.icon;
+        document.getElementById('turn-text').textContent = '前方' + nearTurn.label;
+        document.getElementById('turn-dist').textContent = '距离 ' + nearTurnDist.toFixed(1) + 'm';
+    } else { turnCard.style.display = 'none'; }
+
+    // Danger proximity
+    let nearDanger = null;
+    for (const dz of STATE.dangerZones) {
+        if (Math.hypot(curPose.x-dz.x, curPose.y-dz.y) < dz.radius+2) { nearDanger = dz; break; }
+    }
+    if (nearDanger) {
+        dangerWarn.style.display = 'block';
+        document.getElementById('danger-text').textContent = '注意：' + (nearDanger.label || '危险区域');
+    } else { dangerWarn.style.display = 'none'; }
+
+    // Destination
+    if (STATE.destination) {
+        const d = Math.hypot(curPose.x-STATE.destination.x, curPose.y-STATE.destination.y);
+        distRibbon.style.display = 'flex';
+        document.getElementById('ar-dist-val').textContent = d.toFixed(0) + 'm';
+        document.getElementById('ar-dist-eta').textContent = '预计 ' + Math.ceil(d/1.2) + 's';
+        document.getElementById('ar-dist-name').textContent = '目的地';
+        if (d < 2) {
+            destCard.style.display = 'block'; turnCard.style.display = 'none';
+            document.getElementById('nav-status').textContent = '已到达！';
+        } else { destCard.style.display = 'none'; }
+        document.getElementById('nav-distance').textContent = d.toFixed(1) + ' m';
+        document.getElementById('nav-time').textContent = Math.ceil(d/1.2) + ' s';
+    }
+}
+
+// ============================================================
+// Navigation Controls
+// ============================================================
+function setDestination(poiIndex) {
+    const poi = STATE.pois[poiIndex];
+    if (!poi) return;
+    STATE.destination = { x: poi.x, y: poi.y };
+    planPath();
+    document.querySelectorAll('.poi-item').forEach((el, i) => {
+        el.style.background = i === poiIndex ? 'rgba(59,130,246,0.15)' : '';
+    });
+}
+function toggleNavigation() {
+    STATE.isNavigating = !STATE.isNavigating;
+    const btn = document.getElementById('btn-start-nav');
+    if (STATE.isNavigating) {
+        btn.textContent = '⏸ 暂停导航'; btn.className = 'ctrl-btn danger';
+        document.getElementById('nav-status').textContent = '导航中...';
+        document.getElementById('click-hint').style.opacity = '0';
+    } else {
+        btn.textContent = '▶ 继续导航'; btn.className = 'ctrl-btn primary';
+        document.getElementById('nav-status').textContent = '已暂停';
+    }
+}
+function resetNavigation() {
+    STATE.isNavigating = false; STATE.currentPoseIndex = 0; STATE.pathProgress = 0;
+    STATE.destination = null; STATE.plannedPath = []; STATE.turnPoints = [];
+    document.getElementById('btn-start-nav').textContent = '▶ 开始模拟导航';
+    document.getElementById('btn-start-nav').className = 'ctrl-btn primary';
+    document.getElementById('nav-status').textContent = '待设置目标';
+    document.getElementById('nav-distance').textContent = '-- m';
+    document.getElementById('nav-time').textContent = '-- s';
+    document.getElementById('route-info').style.display = 'none';
+    document.getElementById('click-hint').style.opacity = '1';
+    document.querySelectorAll('.poi-item').forEach(el => el.style.background = '');
+}
+function updateSpeed(val) {
+    STATE.speed = parseInt(val);
+    document.getElementById('speed-label').textContent = val + 'x';
+}
+
+let arInitialized = false;
+function switchMode(mode) {
+    STATE.mode = mode;
+    document.getElementById('btn-2d').classList.toggle('active', mode === '2d');
+    document.getElementById('btn-ar').classList.toggle('active', mode === 'ar');
+    document.getElementById('map2d-canvas').style.display = mode === '2d' ? 'block' : 'none';
+    document.getElementById('ar-container').style.display = mode === 'ar' ? 'block' : 'none';
+    document.getElementById('ar-overlay').style.display = mode === 'ar' ? 'block' : 'none';
+    document.getElementById('mini-map').style.display = mode === 'ar' ? 'block' : 'none';
+    document.getElementById('click-hint').style.display = mode === '2d' ? 'block' : 'none';
+    document.getElementById('route-info').style.display = (mode === '2d' && STATE.plannedPath.length > 0) ? 'block' : 'none';
+
+    if (mode === 'ar' && !arInitialized) {
+        arInitialized = true;
+        requestAnimationFrame(() => initARCamera());
+    }
+    if (mode === 'ar') {
+        requestAnimationFrame(() => {
+            const c = document.getElementById('ar-container');
+            if (arCanvas && c.clientWidth > 0) {
+                arCanvas.width = c.clientWidth; arCanvas.height = c.clientHeight;
+            }
+        });
+    }
+}
+
+// ============================================================
+// Animation Loop
+// ============================================================
+let lastFrameTime = 0;
+function animate(time) {
+    requestAnimationFrame(animate);
+    if (!time) time = performance.now();
+    const dt = Math.min((time - lastFrameTime) / 1000, 0.1);
+    lastFrameTime = time;
+
+    if (STATE.isNavigating && STATE.trajectory.length > 0) {
+        STATE.currentPoseIndex += STATE.speed * dt * 5;
+        if (STATE.currentPoseIndex >= STATE.trajectory.length) STATE.currentPoseIndex = STATE.trajectory.length - 1;
+        if (STATE.plannedPath.length > 0) {
+            STATE.pathProgress += STATE.speed * dt * 2;
+            if (STATE.pathProgress >= STATE.plannedPath.length) STATE.pathProgress = STATE.plannedPath.length - 1;
+        }
+    }
+
+    const curPose = STATE.trajectory[Math.floor(STATE.currentPoseIndex)] || STATE.trajectory[0];
+    if (curPose) {
+        document.getElementById('pos-x').textContent = curPose.x.toFixed(2) + ' m';
+        document.getElementById('pos-y').textContent = curPose.y.toFixed(2) + ' m';
+        document.getElementById('pos-z').textContent = (curPose.z || 0).toFixed(2) + ' m';
+        for (let i = 0; i < STATE.pois.length; i++) {
+            const d = Math.hypot(curPose.x - STATE.pois[i].x, curPose.y - STATE.pois[i].y);
+            const el = document.getElementById(`poi-dist-${i}`);
+            if (el) el.textContent = d.toFixed(1) + 'm';
+        }
+    }
+
+    if (STATE.mode === '2d') { drawMap2D(); }
+    else { renderAR(); drawMiniMap(); }
+}
+
+// ============================================================
+// Initialize
+// ============================================================
+loadData();
+</script>
+</body>
+</html>
