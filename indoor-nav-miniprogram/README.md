@@ -1,101 +1,116 @@
-# 室内AR导航 微信小程序
+# Indoor AR Navigation WeChat Mini Program
 
-基于真实室内扫描数据的AR导航小程序，支持扫码定位、2D地图路径规划、AR虚拟路径引导。
+An AR-based indoor navigation mini program built on real indoor scanning data. It supports QR-code-based localization, 2D map-based path planning, and AR virtual path guidance.
 
-## 功能特性
+## Features
 
-### 🗺️ 2D室内地图
-- 可通行区域可视化（基于网格化地图）
-- 蓝色圆点实时定位 + 脉冲动画
-- A* 最优路径规划 + 路径平滑
-- 危险区域标注（台阶等）
-- POI兴趣点导航
-- 双指缩放、拖拽平移
+### 2D Indoor Map
 
-### 📷 AR导航模式
-- 调用手机摄像头实景显示
-- **虚拟路径光带**：多层发光效果（外层光晕 → 内层辉光 → 核心亮线）
-- **方向箭头**：沿路径动画移动的方向指引
-- **转向提示卡片**：关键拐角处浮现转向提示（左转/右转）
-- **危险区域预警**：接近台阶等危险区域时红色警告三角 + 脉冲动画
-- **目的地标识**：旋转钻石标记 + 扩散光环 + 到达庆祝
-- **距离信息条**：底部实时显示距离和预计到达时间
-- **迷你地图**：右下角缩略图辅助定位
-- **透视投影渲染**：3D世界坐标 → 2D屏幕坐标，模拟真实AR视角
+* Visualization of walkable areas based on a grid-based indoor map
+* Real-time user localization with a blue position marker and pulse animation
+* A* shortest-path planning with path smoothing
+* Hazard area annotation, including stairs and other risky zones
+* POI-based destination navigation
+* Two-finger zooming and drag-based map panning
 
-### 📍 室内定位
-- **扫码定位**：扫描放置在室内的QR码获取精确位置
-- **模拟模式**：使用预录轨迹数据模拟行走，无需真实扫码
-- **罗盘方向**：利用手机罗盘获取朝向
+### AR Navigation Mode
 
-## 项目结构
+* Real-world camera view through the mobile device
+* **Virtual path ribbon** with multi-layer glowing effects: outer glow, inner highlight, and core guidance line
+* **Directional arrows** animated along the navigation path
+* **Turn instruction cards** displayed at key turning points, including left-turn and right-turn prompts
+* **Hazard warnings** with red warning triangles and pulse animations when the user approaches stairs or other hazardous areas
+* **Destination marker** using a rotating diamond icon with expanding halo effects and arrival animation
+* **Distance information bar** showing remaining distance and estimated arrival time in real time
+* **Mini map** in the lower-right corner for auxiliary navigation
+* **Perspective projection rendering**, converting 3D world coordinates into 2D screen coordinates to simulate an AR navigation view
 
-```
+### Indoor Localization
+
+* **QR-code localization**: users scan QR codes placed at known indoor locations to obtain accurate position information
+* **Simulation mode**: uses pre-recorded trajectory data to simulate walking without requiring physical QR-code scanning
+* **Compass-based orientation**: uses the mobile device compass to estimate the user’s heading
+
+## Project Structure
+
+```text
 indoor-nav-miniprogram/
-├── app.js                    # 全局逻辑、数据加载
-├── app.json                  # 小程序配置
-├── app.wxss                  # 全局样式
-├── project.config.json       # 项目配置
+├── app.js                    # Global logic and data loading
+├── app.json                  # Mini program configuration
+├── app.wxss                  # Global styles
+├── project.config.json       # Project configuration
 ├── sitemap.json
 ├── data/
-│   ├── trajectory.json       # 轨迹数据 (227个采样点)
-│   ├── navigation.json       # 导航网格 + 危险区域
-│   └── pois.json             # 兴趣点数据
+│   ├── trajectory.json       # Trajectory data with 227 sampled points
+│   ├── navigation.json       # Navigation grid and hazard regions
+│   └── pois.json             # Points of interest
 ├── utils/
-│   ├── pathfinding.js        # A* 路径规划算法
-│   └── arRenderer.js         # AR画布渲染引擎
+│   ├── pathfinding.js        # A* path-planning algorithm
+│   └── arRenderer.js         # AR canvas rendering engine
 ├── pages/
-│   ├── index/                # 首页 - 概览、POI列表、快捷入口
-│   ├── map/                  # 2D地图 - Canvas渲染、路径规划
-│   └── ar/                   # AR导航 - 摄像头 + Canvas叠加
-└── prepare_mp_data.py        # 数据预处理脚本
+│   ├── index/                # Home page: overview, POI list, and quick access
+│   ├── map/                  # 2D map page: canvas rendering and path planning
+│   └── ar/                   # AR navigation page: camera view with canvas overlay
+└── prepare_mp_data.py        # Data preprocessing script
 ```
 
-## 使用方法
+## Usage
 
-### 1. 安装微信开发者工具
-下载并安装 [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)
+### 1. Install WeChat DevTools
 
-### 2. 导入项目
-1. 打开微信开发者工具
-2. 选择「导入项目」
-3. 目录选择 `indoor-nav-miniprogram` 文件夹
-4. AppID 可使用测试号（工具会自动分配）
-5. 点击「导入」
+Download and install [WeChat DevTools](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html).
 
-### 3. 配置
-- 在「详情」→「本地设置」中勾选「不校验合法域名」（开发阶段）
-- 确保已勾选「ES6 转 ES5」
+### 2. Import the Project
 
-### 4. 运行
-- 点击「编译」即可在模拟器中预览
-- 点击「预览」可生成二维码，用手机微信扫码在真机上测试
+1. Open WeChat DevTools.
+2. Select **Import Project**.
+3. Choose the `indoor-nav-miniprogram` directory.
+4. Use a test AppID if an official AppID is not available.
+5. Click **Import**.
 
-### 5. 扫码定位（真机）
-在室内关键位置放置QR码，QR码内容格式：
+### 3. Configure the Development Environment
+
+* In **Details → Local Settings**, enable **Do not verify valid domain names** during development.
+* Ensure that **ES6 to ES5 conversion** is enabled.
+
+### 4. Run the Mini Program
+
+* Click **Compile** to preview the mini program in the simulator.
+* Click **Preview** to generate a QR code and test the mini program on a real mobile device using WeChat.
+
+### 5. QR-Code Localization on a Real Device
+
+Place QR codes at key indoor locations. Each QR code should contain position data in the following JSON format:
+
 ```json
 {"x": 5.0, "y": 10.0, "z": 0}
 ```
-用户扫描后即可获取室内精确位置。
 
-## 模拟导航
-首页开启「模拟导航模式」开关后：
-1. 选择一个目的地（POI）
-2. 进入地图或AR页面
-3. 点击「开始导航」
-4. 系统将自动沿预录轨迹模拟行走
-5. 可调节速度（1x~20x）
+After scanning the QR code, the user’s indoor position is initialized accurately.
 
-## 技术栈
-- **微信小程序原生框架** (WXML + WXSS + JS)
-- **Canvas 2D API** - 地图渲染和AR叠加层
-- **A\* 寻路算法** - 网格化路径规划
-- **透视投影** - 3D→2D坐标变换，模拟AR视角
-- **罗盘API** - 获取设备朝向
-- **扫码API** - 室内QR码定位
+## Simulated Navigation
 
-## 数据来源
-基于LiDAR扫描的真实室内空间数据，经处理生成：
-- 轨迹点：从poses.csv采样
-- 导航网格：从OBJ网格生成可通行性地图
-- 危险区域：基于高度变化自动检测
+After enabling **Simulation Mode** on the home page:
+
+1. Select a destination from the POI list.
+2. Enter either the 2D map page or the AR navigation page.
+3. Tap **Start Navigation**.
+4. The system will simulate user movement along the pre-recorded trajectory.
+5. The simulation speed can be adjusted from 1x to 20x.
+
+## Technology Stack
+
+* **Native WeChat Mini Program Framework**: WXML, WXSS, and JavaScript
+* **Canvas 2D API**: used for 2D map rendering and AR overlay rendering
+* **A* Path Planning**: grid-based indoor shortest-path search
+* **Perspective Projection**: transformation from 3D world coordinates to 2D screen coordinates for AR-style visualization
+* **Compass API**: used to estimate device orientation
+* **QR Code Scanning API**: used for indoor position initialization
+
+## Data Sources
+
+The system is built on real indoor space data collected through LiDAR scanning and processed into the following components:
+
+* **Trajectory points**: sampled from `poses.csv`
+* **Navigation grid**: generated from the OBJ mesh to represent walkable and non-walkable areas
+* **Hazard regions**: automatically detected based on height variation, including stairs and similar risk areas
